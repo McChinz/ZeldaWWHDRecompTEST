@@ -1066,6 +1066,9 @@ JNI_FN(void, setOption)(JNIEnv* env, jclass, jstring name, jint value) {
     else if (n == "swipe_boat") mods::set_swipe_boat(value / 100.0f);
     else if (n == "mod_first_person") mods::set_first_person_wheel(value != 0);
     else if (n == "mod_climb") mods::set_climb_enabled(value != 0);
+    else if (n == "mod_sprint") mods::set_sprint_enabled(value != 0);
+    else if (n == "mod_sprint_button") mods::set_sprint_button(value);
+    else if (n == "mod_combat_stamina") mods::set_combat_stamina_enabled(value != 0);
     else if (n == "mod_jump") mods::set_jump_anywhere(value != 0);
     else if (n == "mod_jump_double") mods::set_double_jump(value != 0);
     else if (n == "mod_jump_noauto") mods::set_no_auto_jump(value != 0);
@@ -1390,7 +1393,7 @@ JNI_FN(jfloatArray, perfStats)(JNIEnv* env, jclass) {
 
 // climb mod stamina wheel: {stamina 0..1, alpha 0..1 (0 = hidden), exhausted 0/1}
 JNI_FN(jfloatArray, climbHud)(JNIEnv* env, jclass) {
-    mods::ClimbHud h = mods::climb_enabled() ? mods::climb_hud() : mods::ClimbHud{0, 0, false};
+    mods::ClimbHud h = mods::stamina_hud_on() ? mods::climb_hud() : mods::ClimbHud{0, 0, false};
     float v[3] = {h.stamina, h.alpha, h.exhausted ? 1.0f : 0.0f};
     jfloatArray a = env->NewFloatArray(3);
     env->SetFloatArrayRegion(a, 0, 3, v);

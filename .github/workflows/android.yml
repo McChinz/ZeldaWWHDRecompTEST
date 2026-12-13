@@ -1,0 +1,44 @@
+name: Android APK (WWHD mods test build)
+on:
+  push:
+    branches: [android]
+  workflow_dispatch:
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 340
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Tools
+        run: sudo apt-get update && sudo apt-get install -y ninja-build cmake python3
+      - name: Android NDK
+        run: |
+          yes | $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager "ndk;27.2.12479018" "platforms;android-36" > /dev/null
+          echo "ANDROID_NDK=$ANDROID_HOME/ndk/27.2.12479018" >> $GITHUB_ENV
+      # LLVM for the on-device recompiler: slow the first time (~1 h), then cached
+      - name: Cache LLVM
+        id: llvm
+        uses: actions/cache@v4
+        with:
+          path: build/llvm/install
+          key: llvm-20.1.8-android-arm64-${{ hashFiles('tools/android/build-llvm.sh') }}
+      - name: Build LLVM
+        if: steps.llvm.outputs.cache-hit != 'true'
+        run: tools/android/build-llvm.sh && rm -rf build/llvm/src build/llvm/host build/llvm/android
+      - name: Build APK
+        run: |
+          mkdir -p ~/.android && cp android/keys/mods-test.keystore ~/.android/debug.keystore
+          cd android
+          echo "sdk.dir=$ANDROID_HOME" > local.properties
+          chmod +x gradlew
+          ./gradlew assembleRelease -PwwhdDeviceRecomp -PwwhdModsId -PwwhdVersionCode=${{ github.run_number }} -PwwhdVersionName=mods-${{ github.run_number }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: WWHD-mods-${{ github.run_number }}
+          path: android/app/build/outputs/apk/release/*.apk

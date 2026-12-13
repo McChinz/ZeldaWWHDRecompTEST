@@ -3431,6 +3431,18 @@ final class OptionsMenu extends Dialog {
             }
         }
         modToggle(2, R.string.opt_mod_climb, R.string.opt_mod_climb_hint);
+        toggle(R.string.opt_mod_sprint, R.string.opt_mod_sprint_hint, a.prefs.getBoolean("mod_sprint", false), on -> a.setMod("mod_sprint", on));
+        if (a.prefs.getBoolean("mod_sprint", false)) {
+            indentNext = true;
+            choice(R.string.opt_mod_sprint_button, R.string.opt_mod_sprint_button_hint,
+                   new String[] {a.getString(R.string.opt_mod_sprint_l3), "ZL", "ZR", a.getString(R.string.opt_mod_sprint_a)},
+                   a.prefs.getInt("mod_sprint_button", 3), k -> {
+                a.prefs.edit().putInt("mod_sprint_button", k).apply();
+                Native.setOption("mod_sprint_button", k);
+            });
+        }
+        toggle(R.string.opt_mod_combat_stamina, R.string.opt_mod_combat_stamina_hint, a.prefs.getBoolean("mod_combat_stamina", false),
+               on -> a.setMod("mod_combat_stamina", on));
         modToggle(9, R.string.opt_mod_leaf_lift, R.string.opt_mod_leaf_lift_hint);
         if (a.prefs.getBoolean(MainActivity.MODS[9], false)) {  // the height of one wave's lift
             int[] heights = MainActivity.LEAF_LIFT_HEIGHTS;

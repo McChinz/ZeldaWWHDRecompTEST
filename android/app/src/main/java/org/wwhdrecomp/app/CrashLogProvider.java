@@ -17,7 +17,7 @@ import java.io.FileNotFoundException;
  * intent grants the receiving app access to the URIs it carries.
  */
 public final class CrashLogProvider extends ContentProvider {
-    static final String AUTHORITY = "org.wwhdrecomp.app.crashlogs";
+    static final String AUTHORITY = BuildConfig.APPLICATION_ID + ".crashlogs";
 
     static Uri uri(File log) { return new Uri.Builder().scheme("content").authority(AUTHORITY).appendPath(log.getName()).build(); }
 

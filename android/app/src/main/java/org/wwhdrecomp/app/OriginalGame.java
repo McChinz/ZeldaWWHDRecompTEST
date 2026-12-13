@@ -133,7 +133,7 @@ final class OriginalGame {
         boolean seamless = a.prefs.getBoolean("mod_seamless_houses", false);
         if (seamless != seamlessBefore) Native.setOption("mod_seamless_houses", seamless ? 1 : 0);
         if (a.controlsView() != null) {
-            a.controlsView().setClimbHud(a.prefs.getBoolean("mod_climb", false));
+            a.controlsView().setClimbHud(a.staminaWheel());
             a.controlsView().invalidate();  // (the jump / moon jump buttons)
         }
         Loot.handOver(a);

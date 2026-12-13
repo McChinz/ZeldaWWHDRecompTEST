@@ -1807,6 +1807,9 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     /** the gameplay mods, cheats and the Game tab's settings to the runtime (at start; again after OriginalGame) */
     void applyGameOptions() {
         for (String m : MODS) Native.setOption(m, prefs.getBoolean(m, false) ? 1 : 0);
+        Native.setOption("mod_sprint", prefs.getBoolean("mod_sprint", false) ? 1 : 0);  // sprint, stamina (climb.cpp)
+        Native.setOption("mod_sprint_button", prefs.getInt("mod_sprint_button", 3));
+        Native.setOption("mod_combat_stamina", prefs.getBoolean("mod_combat_stamina", false) ? 1 : 0);
         for (String c : CHEATS_INFINITE) Native.setOption(c, prefs.getBoolean(c, false) ? 1 : 0);
         Native.setOption("cheat_moon_rise", prefs.getInt("cheat_moon_rise", 100));
         Native.setOption("cheat_moon_fly", prefs.getInt("cheat_moon_fly", 100));
@@ -2240,7 +2243,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         controls.setTvRect(tv.right < 0 ? null : fit(tv, TV_ASPECT));
         controls.setTvArea(tv.right < 0 ? null : tvFillsScreen() ? tv : fit(tv, TV_ASPECT));  // (the picture's own corners)
         if (coopOverlay != null) coopOverlay.setPicture(tv.right < 0 ? new RectF(0, 0, -1, -1) : tvFillsScreen() ? tv : fit(tv, TV_ASPECT));
-        controls.setClimbHud(prefs.getBoolean("mod_climb", false));
+        controls.setClimbHud(staminaWheel());
         controls.setPerfHud(prefs.getBoolean("perf_hud", false));
         controls.setPerfItems(prefs.getInt("perf_items", ControlsView.PERF_ALL));
         loadButtonMap();
@@ -3808,10 +3811,15 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
                 + " for " + surfaceW + "x" + surfaceH);
     }
 
+    /** the stamina wheel is in use: climbing any wall, sprint or stamina for attacks and rolls */
+    boolean staminaWheel() {
+        return prefs.getBoolean("mod_climb", false) || prefs.getBoolean("mod_sprint", false) || prefs.getBoolean("mod_combat_stamina", false);
+    }
+
     void setMod(String key, boolean on) {
         prefs.edit().putBoolean(key, on).apply();
         Native.setOption(key, on ? 1 : 0);
-        if (key.equals("mod_climb")) controls.setClimbHud(on);
+        if (key.equals("mod_climb") || key.equals("mod_sprint") || key.equals("mod_combat_stamina")) controls.setClimbHud(staminaWheel());
     }
 
     // Mods > Jump anywhere and Mods > Moon jump: their own inputs (Native.JUMP / MOON), on touch their own buttons, on

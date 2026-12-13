@@ -302,6 +302,14 @@
     <string name="opt_conduct_pads_hint">Conducting shows two pads: the five note signs (the baton\'s directions, a d-pad) and the three times. Off: a finger on each half of the picture is a stick</string>
     <string name="opt_mod_camera_speed">Direct camera speed</string>
     <string name="opt_mod_climb">Climb any wall</string>
+    <string name="opt_mod_sprint">Sprint</string>
+    <string name="opt_mod_sprint_hint">Uses the stamina wheel; out of stamina Link is winded until it is full</string>
+    <string name="opt_mod_sprint_button">Sprint button</string>
+    <string name="opt_mod_sprint_button_hint">Held while running</string>
+    <string name="opt_mod_sprint_l3">L3 (stick click)</string>
+    <string name="opt_mod_sprint_a">Hold A after a roll</string>
+    <string name="opt_mod_combat_stamina">Stamina for attacks and rolls</string>
+    <string name="opt_mod_combat_stamina_hint">Sword cuts and rolls take a little; spin attacks, heavy weapons and the hammer more</string>
     <string name="opt_mod_climb_fast">Faster climbing</string>
     <string name="opt_mod_climb_fast_hint">Ladders, vines and moving along a ledge while hanging</string>
     <string name="opt_mod_climb_hint">With a stamina wheel; B or A lets go</string>

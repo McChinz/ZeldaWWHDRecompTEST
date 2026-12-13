@@ -110,6 +110,56 @@ bool debug() {
 }
 
 bool b_held() { return (input::read().buttons & input::kB) != 0; }
+
+// ---- sprint ----
+constexpr uint32_t kProcMoveSprint = 0x06;  // daPy_PROC_MOVE (mods.cpp)
+constexpr float kSprintSeconds = 7.0f;      // a full wheel of sprinting
+constexpr float kSprintFactor = 1.6f;       // speed while sprinting
+constexpr float kWindedFactor = 0.75f;      // speed while out of stamina
+std::atomic<bool> g_sprint_on{[] {
+    const char* e = getenv("WWHD_SPRINT");
+    return e && atoi(e) != 0;
+}()};
+std::atomic<int> g_sprint_btn{3};
+bool g_roll_armed = false;  // "A after a roll": a front roll started with A held (A still held since)
+std::atomic<float> g_sprint_factor{1.0f};
+bool g_sprinting = false;
+// ---- combat stamina: a share of the wheel taken when Link starts an action (daPy_lk_c procedure
+// numbers, true60.cpp). The procedure tells the weapon's size: light enemy weapons (machetes,
+// sticks) swing with WEAPON_NORMAL/SIDE_SWING, heavy two-handed ones (Darknut swords, Moblin
+// spears, Stalfos maces) with WEAPON_FRONT_SWING, and the Skull Hammer has its own.
+std::atomic<bool> g_combat_on{[] {
+    const char* e = getenv("WWHD_COMBAT_STAMINA");
+    return e && atoi(e) != 0;
+}()};
+float action_cost(int proc) {
+    switch (proc) {
+        case 0x41: case 0x42: case 0x43: case 0x44: case 0x4A: return 0.05f;  // sword cuts
+        case 0x45: case 0x46: return 0.08f;                    // combo finishers
+        case 0x47: case 0x48: return 0.06f;                    // parry attacks
+        case 0x55: case 0x58: return 0.15f;                    // spin attack (and charging it)
+        case 0x5B: case 0x5E: case 0x63: return 0.10f;         // jump attacks
+        case 0x4B: case 0x4C: return 0.08f;                    // light enemy weapon swings
+        case 0x4D: return 0.15f;                               // heavy enemy weapon: overhead wind-up
+        case 0x50: return 0.05f;                               // throwing a weapon
+        case 0x51: return 0.12f;                               // Skull Hammer side swing
+        case 0x52: return 0.18f;                               // Skull Hammer overhead wind-up
+        case 0x1E: case 0x21: case 0x22: return 0.08f;         // front roll, side roll, back flip
+        case 0x0A: return 0.04f;                               // side hop
+        default: return 0.0f;
+    }
+}
+const char* action_name(int proc) {
+    return proc == 0x1E ? "roll" : proc == 0x21 ? "side roll" : proc == 0x22 ? "back flip" : proc == 0x0A ? "side hop"
+         : proc == 0x4D ? "heavy weapon" : (proc == 0x4B || proc == 0x4C) ? "light weapon"
+         : (proc == 0x51 || proc == 0x52) ? "hammer" : "sword";
+}
+
+bool sprint_held() {
+    static const uint32_t bits[] = {input::kStickL, input::kZL, input::kZR, input::kA};
+    int b = g_sprint_btn.load(std::memory_order_relaxed);
+    return (input::read().buttons & bits[b < 0 || b > 3 ? 3 : b]) != 0;
+}
 }  // namespace
 
 namespace mods {
@@ -117,6 +167,21 @@ bool climb_enabled() { return g_on.load(std::memory_order_relaxed); }
 void set_climb_enabled(bool on) {
     g_on = on;
     LOG("[climb] climb any wall %s", on ? "on" : "off");
+}
+bool sprint_enabled() { return g_sprint_on.load(std::memory_order_relaxed); }
+void set_sprint_enabled(bool on) {
+    g_sprint_on = on;
+    if (!on) g_sprint_factor = 1.0f;
+    LOG("[sprint] %s", on ? "on" : "off");
+}
+void set_sprint_button(int b) { g_sprint_btn = b; }
+int sprint_button() { return g_sprint_btn.load(std::memory_order_relaxed); }
+float sprint_move_factor() { return g_sprint_factor.load(std::memory_order_relaxed); }
+bool stamina_hud_on() { return climb_enabled() || sprint_enabled() || combat_stamina_enabled(); }
+bool combat_stamina_enabled() { return g_combat_on.load(std::memory_order_relaxed); }
+void set_combat_stamina_enabled(bool on) {
+    g_combat_on = on;
+    LOG("[stamina] attacks and rolls %s", on ? "cost stamina" : "free");
 }
 ClimbHud climb_hud() { return {g_stamina.load(), g_alpha.load(), g_exhausted.load()}; }
 }  // namespace mods
@@ -256,7 +321,9 @@ extern "C" void hook_0240CDD0(Cpu* c) {
     mods::moon_jump_step(c, self, false);
     mods::fly_step(c, self, false);
     mods::jump_after_step(c, self);
-    if (!g_on) {
+    if (!g_on && !g_sprint_on && !g_combat_on) {
+        g_sprint_factor = 1.0f;
+        g_sprinting = false;
         g_stamina = 1.0f;
         g_alpha = 0.0f;
         g_exhausted = false;
@@ -290,6 +357,49 @@ extern "C" void hook_0240CDD0(Cpu* c) {
         g_ground_time = 0;
         g_hud_hold = 1.0f;
     }
+    // combat: the cost of an attack or roll as it starts. Empty: the action still happens (the game
+    // decides that), but Link is winded until the wheel is full again, as after sprinting.
+    if (g_combat_on && proc != g_prev_proc) {
+        float cost = action_cost(proc);
+        if (cost > 0) {
+            st -= cost;
+            if (st <= 0) {
+                st = 0;
+                if (!g_exhausted) LOG("[stamina] out after a %s", action_name(proc));
+                g_exhausted = true;
+            }
+            g_ground_time = 0;
+            g_hud_hold = 1.0f;
+        }
+    }
+    // sprint: running (not climbing, not in the air) with the button held and stamina left
+    {
+        bool running = proc == (int)kProcMoveSprint && !midair && !swim;
+        // button 3 (the default, as in BotW): keep holding A after a roll. The roll arms it, releasing
+        // A ends it; holding A alone doesn't (A while running is the roll itself)
+        bool held = sprint_held();
+        if (g_sprint_btn.load(std::memory_order_relaxed) == 3) {
+            if (proc == 0x1E && held) g_roll_armed = true;  // daPy_PROC_FRONT_ROLL
+            if (!held) g_roll_armed = false;
+            held = held && g_roll_armed;
+        }
+        bool want = g_sprint_on && running && held;
+        if (want && !g_exhausted) {
+            if (!g_sprinting) LOG("[sprint] start, stamina %.2f", st);
+            g_sprinting = true;
+            st -= step / kSprintSeconds;
+            if (st <= 0) {
+                st = 0;
+                g_exhausted = true;
+                LOG("[sprint] out of stamina");
+            }
+            g_ground_time = 0;
+            g_hud_hold = 1.0f;
+        } else {
+            g_sprinting = false;
+        }
+        g_sprint_factor = g_sprinting ? kSprintFactor : ((g_sprint_on || g_combat_on) && running && g_exhausted) ? kWindedFactor : 1.0f;
+    }
     if (!climbing && is_climb(g_prev_proc)) {
         const char* how = proc == kProcHangClimb ? "climbed onto the ledge"
                           : proc == kProcFall      ? (g_exhausted ? "let go (no stamina)" : "let go")
@@ -308,7 +418,7 @@ extern "C" void hook_0240CDD0(Cpu* c) {
     if (!climbing && !midair && !is_hang(proc)) {  // landed (or swimming): may grab again
         if (g_block_time <= 0) g_block = false;
     }
-    if (!climbing && !midair && !swim && !is_hang(proc)) {  // on solid ground: refill
+    if (!climbing && !g_sprinting && !midair && !swim && !is_hang(proc)) {  // on solid ground: refill
         g_ground_time += step;
         if (g_ground_time >= kRefillDelay && st < 1.0f) {
             st += step / kRefillSeconds;
@@ -322,7 +432,7 @@ extern "C" void hook_0240CDD0(Cpu* c) {
 
     // HUD: shown while climbing a plain wall or refilling, fades out a second after it is full
     float a = g_alpha;
-    bool show = (climbing && g_fake) || st < 1.0f;
+    bool show = (climbing && g_fake) || g_sprinting || st < 1.0f;
     if (show) g_hud_hold = 1.0f;
     else if (g_hud_hold > 0) g_hud_hold -= step;
     float target = (show || g_hud_hold > 0) ? 1.0f : 0.0f;

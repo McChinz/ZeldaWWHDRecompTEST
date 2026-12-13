@@ -44,6 +44,14 @@ android {
 
     defaultConfig {
         applicationId 'org.wwhdrecomp.app'
+        // -PwwhdModsId: a separate app (org.wwhdrecomp.app.mods, "WWHD Mods") beside the official one
+        if (project.hasProperty('wwhdModsId')) {
+            applicationIdSuffix '.mods'
+            resValue 'string', 'app_name_mods', 'WWHD Mods'
+            manifestPlaceholders = [appLabel: '@string/app_name_mods']
+        } else {
+            manifestPlaceholders = [appLabel: '@string/app_name']
+        }
         minSdk 30          // Vulkan 1.1, AAudio, 39-bit+ address space handling
         targetSdk 36
         // -PwwhdVersionCode / -PwwhdVersionName for a release; raise the code with every APK you share
@@ -61,7 +69,7 @@ android {
         buildConfigField 'boolean', 'LOOT', loot.toString()
         buildConfigField 'boolean', 'SEAMLESS', seamless.toString()
         // the icon's shortcuts (GamePad / screen for another device): only with remote play
-        manifestPlaceholders = [appShortcuts: remotePlay ? '@xml/shortcuts' : '@xml/shortcuts_none']
+        manifestPlaceholders += [appShortcuts: remotePlay ? '@xml/shortcuts' : '@xml/shortcuts_none']
         externalNativeBuild {
             cmake {
                 targets 'wwhd', 'wwhdrando', 'main_hook', 'hook_impl'  // + the randomizer, libadrenotools' hooks (custom GPU drivers)

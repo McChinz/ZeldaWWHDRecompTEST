@@ -20,6 +20,7 @@
 //   WWHD_MODS_TRACE=path       log of mod decisions and timing events (door events, scene changes,
 //                              Link's control), one line per event with the logic step
 #include "mods.h"
+#include "climb.h"
 
 #include <atomic>
 #include <chrono>
@@ -217,7 +218,8 @@ float link_move_factor(uint32_t link) {
         constexpr uint32_t kPos = 0x314;  // fopAc_ac_c::current.pos
         LOG("[mods] proc %02X x%.2f pos %.1f %.1f %.1f", proc, k, ldf32(link + kPos), ldf32(link + kPos + 4), ldf32(link + kPos + 8));
     }
-    return w < 0 ? 1.0f : move_factor(w, k);
+    const float sprint = w == kRun ? sprint_move_factor() : 1.0f;  // sprint and winded (climb.cpp)
+    return (w < 0 ? 1.0f : move_factor(w, k)) * sprint;
 }
 
 }  // namespace mods
