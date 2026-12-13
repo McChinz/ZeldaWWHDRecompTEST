@@ -37,7 +37,7 @@ jobs:
           cd android
           echo "sdk.dir=$ANDROID_HOME" > local.properties
           chmod +x gradlew
-          ./gradlew assembleRelease -PwwhdDeviceRecomp -PwwhdModsId -PwwhdVersionCode=${{ github.run_number }} -PwwhdVersionName=mods-${{ github.run_number }}
+          ./gradlew assembleRelease -PwwhdDeviceRecomp -PwwhdModsId -PwwhdLoot=true -PwwhdVersionCode=${{ github.run_number }} -PwwhdVersionName=mods-${{ github.run_number }}
       - uses: actions/upload-artifact@v4
         with:
           name: WWHD-mods-${{ github.run_number }}
